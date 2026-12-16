@@ -1,5 +1,5 @@
 import type { License, LicenseActivation, Product, Tenant, User } from '@/simpleLicense'
-import { isSystemAdminUser, isVendorScopedUser } from './userUtils'
+import { isSystemAdminUser, isVendorBoundUser, isVendorScopedUser } from './userUtils'
 
 export type PermissionKey =
   | 'viewDashboard'
@@ -88,7 +88,7 @@ export const canViewProducts = (user: User | null): boolean => {
   }
   const perms = derivePermissionsFromUser(user)
   // Allow vendor-scoped users (including VIEWERs) to see their vendor's products
-  return perms.manageProducts || isVendorScopedUser(user)
+  return perms.manageProducts || isVendorBoundUser(user)
 }
 
 export const canViewTenants = (user: User | null): boolean => {
@@ -96,7 +96,7 @@ export const canViewTenants = (user: User | null): boolean => {
     return false
   }
   const perms = derivePermissionsFromUser(user)
-  return perms.manageTenants || isVendorScopedUser(user)
+  return perms.manageTenants || isVendorBoundUser(user)
 }
 
 export const canViewUsers = (user: User | null): boolean => {
@@ -124,7 +124,7 @@ export const canSuspendTenant = (user: User | null, tenant?: Tenant): boolean =>
     return true
   }
   if (tenant && isVendorScopedUser(user)) {
-    return user.vendorId === tenant.vendorId
+    return isTenantOwnedByUser(user, tenant)
   }
   return false
 }
@@ -140,7 +140,7 @@ export const canUpdateTenant = (user: User | null, tenant?: Tenant): boolean => 
     return true
   }
   if (tenant && isVendorScopedUser(user)) {
-    return user.vendorId === tenant.vendorId
+    return isTenantOwnedByUser(user, tenant)
   }
   return false
 }
@@ -162,7 +162,7 @@ export const canDeleteUser = (user: User | null, targetUser?: User): boolean => 
   }
   // Vendors can delete their own users? Assuming yes for now if scoped
   if (targetUser && isVendorScopedUser(user)) {
-    return user.vendorId === targetUser.vendorId
+    return isVendorBoundUser(user) && user.vendorId === targetUser.vendorId
   }
   return false
 }
@@ -176,7 +176,7 @@ export const canUpdateUser = (user: User | null, targetUser?: User): boolean => 
     return true
   }
   if (targetUser && isVendorScopedUser(user)) {
-    return user.vendorId === targetUser.vendorId
+    return isVendorBoundUser(user) && user.vendorId === targetUser.vendorId
   }
   return false
 }
@@ -214,7 +214,7 @@ export const canBatchSoftDeleteLicenses = (user: User | null): boolean => {
   if (!perms.manageLicenses) {
     return false
   }
-  return isSystemAdminUser(user) || isVendorScopedUser(user)
+  return isSystemAdminUser(user) || isVendorBoundUser(user)
 }
 
 export const canUpdateLicense = (user: User | null): boolean => {
@@ -263,7 +263,7 @@ export const canUpdateEntitlement = (user: User | null, entitlement?: { vendorId
     return true
   }
   if (entitlement && isVendorScopedUser(user)) {
-    return entitlement.vendorId === user.vendorId
+    return isOwnedByVendor(user, entitlement)
   }
   return perms.manageProducts
 }
@@ -350,7 +350,7 @@ export const isLicenseOwnedByUser = (user: User | null, license: License | null)
     return license.vendorId === user.vendorId
   }
   // If no vendor scoping, allow access
-  if (!user.vendorId) {
+  if (!isVendorScopedUser(user)) {
     return true
   }
   return false

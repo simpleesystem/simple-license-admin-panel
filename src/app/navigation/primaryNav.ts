@@ -18,7 +18,7 @@ import {
   UI_NAV_LABEL_USERS,
 } from '../../ui/navigation/navConstants'
 import type { PermissionKey, Permissions } from '../auth/permissions'
-import { isSystemAdminUser, isVendorScopedUser } from '../auth/userUtils'
+import { isSystemAdminUser, isVendorBoundUser } from '../auth/userUtils'
 import {
   ROUTE_PATH_AUDIT,
   ROUTE_PATH_DASHBOARD,
@@ -74,7 +74,7 @@ const NAV_DEFINITIONS: readonly NavDefinition[] = [
     id: UI_NAV_ID_TENANTS,
     label: UI_NAV_LABEL_TENANTS,
     href: ROUTE_PATH_TENANTS,
-    predicate: (context) => context.permissions.manageTenants || isVendorScopedUser(context.currentUser),
+    predicate: (context) => context.permissions.manageTenants || isVendorBoundUser(context.currentUser),
     matchStrategy: 'startsWith',
   },
   {

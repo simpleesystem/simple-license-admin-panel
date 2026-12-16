@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import type { PluginRelease } from '@/simpleLicense'
+import type { PluginRelease, Product } from '@/simpleLicense'
 
 import { useApiClient } from '../../api/apiContext'
-import { canDeleteRelease, canUpdateProduct, canViewProducts } from '../../app/auth/permissions'
+import { canDeleteRelease, canUpdateProduct, canViewProducts, isProductOwnedByUser } from '../../app/auth/permissions'
 import { useAuth } from '../../app/auth/useAuth'
 import { DEFAULT_NOTIFICATION_EVENT, NOTIFICATION_VARIANT_INFO } from '../../app/constants'
 import { useNotificationBus } from '../../notifications/useNotificationBus'
@@ -78,7 +78,6 @@ export function ReleasesRouteComponent() {
   })
 
   const selectedTenantId = tableState.filters.tenantId
-  const selectedProductId = tableState.filters.productId
 
   const { filteredProducts, tenantOptions, showTenantFilter } = useTenantScopedProducts({
     currentUser,
@@ -87,6 +86,16 @@ export function ReleasesRouteComponent() {
     selectedTenantId,
     allOptionLabel: UI_TENANT_FILTER_ALL,
   })
+
+  const selectedProduct = useMemo(
+    () => filteredProducts.find((product) => product.id === tableState.filters.productId),
+    [filteredProducts, tableState.filters.productId]
+  )
+  // Every release read and write uses the id of a product from the caller's scoped list.
+  const selectedProductId = selectedProduct?.id ?? ''
+  const ownsSelectedProduct = selectedProduct
+    ? isProductOwnedByUser(currentUser ?? null, selectedProduct as unknown as Product)
+    : false
 
   const productOptions = useMemo<UiSelectOption[]>(() => {
     return filteredProducts.map((product) => ({ value: product.id, label: `${product.name} (${product.slug})` }))
@@ -155,8 +164,8 @@ export function ReleasesRouteComponent() {
   })
 
   const canManageReleases = canUpdateProduct(currentUser ?? null)
-  const allowCreate = Boolean(selectedProductId) && canManageReleases
-  const allowPromote = Boolean(selectedProductId) && canManageReleases
+  const allowCreate = ownsSelectedProduct && canManageReleases
+  const allowPromote = ownsSelectedProduct && canManageReleases
   const allowDelete = currentUser ? canDeleteRelease(currentUser) : false
   const canView = canViewProducts(currentUser ?? null)
   const { setFilterAndReset, setFiltersAndReset } = usePagedFilters<ReleaseFilters>(
