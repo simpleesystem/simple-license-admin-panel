@@ -150,12 +150,14 @@ describe('Client', () => {
   })
 
   describe('logout', () => {
-    it('clears token even when request fails', async () => {
+    it('keeps the session and rethrows when the logout request fails', async () => {
+      const token = faker.string.alphanumeric(32)
+      client.setToken(token)
       mockHttpClient.post.mockRejectedValue(new Error('Network error'))
 
-      await client.logout()
+      await expect(client.logout()).rejects.toThrow('Network error')
 
-      expect(client.getToken()).toBeNull()
+      expect(client.getToken()).toBe(token)
     })
 
     it('clears token on successful logout', async () => {

@@ -10,6 +10,7 @@ export interface AuthContextValue {
   status: string
   error: string | null
   login: (credentials: LoginCredentials) => Promise<void>
-  logout: () => Promise<void>
+  /** Resolves true once the server session is ended; false if sign-out failed and the session is still active. */
+  logout: () => Promise<boolean>
   refreshCurrentUser: () => Promise<void>
 }

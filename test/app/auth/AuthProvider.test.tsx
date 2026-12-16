@@ -8,10 +8,12 @@ import { useAuth } from '../../../src/app/auth/authContext'
 import {
   ACCESS_AUTHORIZATION_DENIED_HEADING,
   AUTH_STATUS_IDLE,
+  ERROR_CODE_LOGOUT_FAILED,
   STORAGE_KEY_AUTH_EXPIRY,
   STORAGE_KEY_AUTH_TOKEN,
   STORAGE_KEY_AUTH_USER,
 } from '../../../src/app/constants'
+import { useAppStore } from '../../../src/app/state/store'
 import { buildUser } from '../../factories/userFactory'
 
 const mockClient = {
@@ -169,6 +171,27 @@ describe('AuthProvider', () => {
       expect(screen.getByTestId(TEST_ID_AUTH_STATUS).textContent).toBe(TEXT_ANONYMOUS)
     })
     expect(screen.getByTestId(TEST_ID_AUTH_USER).textContent).toBe('')
+  })
+
+  it('keeps the operator signed in and raises an error when the logout request fails', async () => {
+    mockClient.logout.mockRejectedValueOnce(new Error('Network error'))
+    useAppStore.getState().dispatch({ type: 'error/clear' })
+    await renderAuthTree()
+    fireEvent.click(screen.getByText(BUTTON_LABEL_LOGIN))
+    await waitFor(() => {
+      expect(screen.getByTestId(TEST_ID_AUTH_STATUS).textContent).toBe(TEXT_AUTHENTICATED)
+    })
+
+    fireEvent.click(screen.getByText(BUTTON_LABEL_LOGOUT))
+
+    await waitFor(() => {
+      expect(useAppStore.getState().surface.errors.auth?.code).toBe(ERROR_CODE_LOGOUT_FAILED)
+    })
+    await waitFor(() => {
+      expect(screen.getByTestId(TEST_ID_AUTH_STATUS).textContent).toBe(TEXT_AUTHENTICATED)
+    })
+    expect(screen.getByTestId(TEST_ID_AUTH_USER).textContent).toBe(TEST_USERNAME)
+    expect(mockClient.setToken).not.toHaveBeenCalledWith(null)
   })
 
   it('refreshes the current user even if the API rejects', async () => {

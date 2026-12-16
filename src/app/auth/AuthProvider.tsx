@@ -10,6 +10,8 @@ import { AccessAuthorizationBarrier } from '@/ui/auth/AccessAuthorizationBarrier
 import {
   APP_ERROR_TYPE_AUTH,
   AUTH_STATUS_IDLE,
+  ERROR_CODE_LOGOUT_FAILED,
+  ERROR_MESSAGE_LOGOUT_FAILED,
   STORAGE_KEY_AUTH_EXPIRY,
   STORAGE_KEY_AUTH_TOKEN,
   STORAGE_KEY_AUTH_USER,
@@ -276,11 +278,34 @@ export function AuthProvider({ children }: AuthProviderProps) {
     [client, fetchUser, logger, setError, setIsLoading, setUser]
   )
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (): Promise<boolean> => {
     setIsLoading(true)
+    setError(null)
     let accessLogoutPath: string | null = null
     try {
       accessLogoutPath = await client.logout()
+    } catch (err) {
+      // The refresh cookie is HttpOnly and only a successful logout response can
+      // expire it, so presenting a signed-out UI here would leave a session that
+      // the next page load silently restores. Keep the operator signed in instead.
+      logger.error(err instanceof Error ? err : new Error(String(err)), { message: 'Logout failed' })
+      const errorRecord = (typeof err === 'object' && err !== null ? err : {}) as Record<string, unknown>
+      const errorDetails = errorRecord.errorDetails as Record<string, unknown> | undefined
+      useAppStore.getState().dispatch({
+        type: 'error/raise',
+        payload: {
+          code: ERROR_CODE_LOGOUT_FAILED,
+          message: ERROR_MESSAGE_LOGOUT_FAILED,
+          scope: 'auth',
+          status: typeof errorDetails?.status === 'number' ? errorDetails.status : undefined,
+          type: APP_ERROR_TYPE_AUTH,
+        },
+      })
+      setError(ERROR_MESSAGE_LOGOUT_FAILED)
+      setIsLoading(false)
+      return false
+    }
+    try {
       setUser(null)
       userRef.current = null
       // Dispatch to Zustand store to keep global state in sync
@@ -293,14 +318,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
       queryClient.clear()
       clearPersistedQueryCache()
     } catch (err) {
-      logger.error(err instanceof Error ? err : new Error(String(err)), { message: 'Logout failed' })
+      logger.error(err instanceof Error ? err : new Error(String(err)), { message: 'Failed to clear local session' })
     } finally {
       setIsLoading(false)
     }
     if (accessLogoutPath) {
       globalThis.location.assign(accessLogoutPath)
     }
-  }, [client, logger, queryClient, setIsLoading, setUser])
+    return true
+  }, [client, logger, queryClient, setError, setIsLoading, setUser])
 
   const value = {
     user,

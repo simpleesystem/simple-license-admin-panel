@@ -160,6 +160,8 @@ export type SupportedLanguage = (typeof APP_SUPPORTED_LANGUAGES)[number]
 
 export const ERROR_MESSAGE_API_CONTEXT_UNAVAILABLE = 'API context is unavailable' as const
 export const ERROR_MESSAGE_AUTH_CONTEXT_UNAVAILABLE = 'Auth context is unavailable' as const
+export const ERROR_MESSAGE_LOGOUT_FAILED = 'Sign-out failed. You are still signed in; please try again.' as const
+export const ERROR_CODE_LOGOUT_FAILED = 'LOGOUT_FAILED' as const
 export const ERROR_MESSAGE_APP_STATE_CONTEXT_UNAVAILABLE = 'App state context is unavailable' as const
 export const ERROR_MESSAGE_NOTIFICATION_CONTEXT_UNAVAILABLE = 'Notification bus context is unavailable' as const
 export const ERROR_MESSAGE_AUTHORIZATION_CONTEXT_UNAVAILABLE = 'Authorization context is unavailable' as const
