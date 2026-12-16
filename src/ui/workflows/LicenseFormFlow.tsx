@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react'
-import type { Client, CreateLicenseRequest, UpdateLicenseRequest } from '@/simpleLicense'
+import type { Client, CreateLicenseRequest, UpdateLicenseRequest, User } from '@/simpleLicense'
 import { useCreateLicense, useUpdateLicense } from '@/simpleLicense'
+import { canCreateLicense } from '../../app/auth/permissions'
 import type { MutationAdapter } from '../actions/mutationActions'
 import {
+  UI_LICENSE_FORM_ERROR_CREATE_NOT_ALLOWED,
+  UI_LICENSE_FORM_ERROR_PRODUCT_NOT_ALLOWED,
+  UI_LICENSE_FORM_ERROR_TIER_NOT_ALLOWED,
   UI_LICENSE_FORM_PENDING_CREATE,
   UI_LICENSE_FORM_PENDING_UPDATE,
   UI_LICENSE_FORM_SUBMIT_CREATE,
@@ -28,6 +32,7 @@ type LicenseFormFlowBaseProps = {
 type LicenseFormCreateProps = LicenseFormFlowBaseProps & {
   mode: 'create'
   productOptions?: readonly UiSelectOption[]
+  currentUser?: User | null
   defaultValues?: Partial<CreateLicenseRequest>
 }
 
@@ -84,6 +89,11 @@ export function LicenseFormFlow(props: LicenseFormFlowProps) {
       tierOptions: props.tierOptions,
     }) as unknown as FormBlueprint<FormValuesCreate>
 
+    // Submissions are bound to the options rendered for this caller; anything else is refused.
+    const allowedProductSlugs = new Set((props.productOptions ?? []).map((option) => option.value).filter(Boolean))
+    const allowedTierCodes = new Set((props.tierOptions ?? []).map((option) => option.value).filter(Boolean))
+    const { currentUser } = props
+
     const metadataObj = props.defaultValues?.metadata ?? {}
     const metadataStr = Object.keys(metadataObj).length > 0 ? JSON.stringify(metadataObj, null, 2) : ''
 
@@ -95,6 +105,15 @@ export function LicenseFormFlow(props: LicenseFormFlowProps) {
 
     const adapter: MutationAdapter<FormValuesCreate> = {
       mutateAsync: async (values) => {
+        if (currentUser !== undefined && !canCreateLicense(currentUser)) {
+          throw new Error(UI_LICENSE_FORM_ERROR_CREATE_NOT_ALLOWED)
+        }
+        if (!allowedProductSlugs.has(values.product_slug)) {
+          throw new Error(UI_LICENSE_FORM_ERROR_PRODUCT_NOT_ALLOWED)
+        }
+        if (!allowedTierCodes.has(values.tier_code)) {
+          throw new Error(UI_LICENSE_FORM_ERROR_TIER_NOT_ALLOWED)
+        }
         let metadata = {}
         if (values.metadata?.trim()) {
           try {

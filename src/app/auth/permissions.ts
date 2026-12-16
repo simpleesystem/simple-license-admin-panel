@@ -186,7 +186,11 @@ export const canCreateLicense = (user: User | null): boolean => {
     return false
   }
   const perms = derivePermissionsFromUser(user)
-  return perms.manageLicenses
+  if (!perms.manageLicenses) {
+    return false
+  }
+  // Without a vendor id the product catalog cannot be narrowed to the caller's vendor.
+  return isSystemAdminUser(user) || isVendorScopedUser(user)
 }
 
 export const canDeleteLicense = (user: User | null, license?: License): boolean => {

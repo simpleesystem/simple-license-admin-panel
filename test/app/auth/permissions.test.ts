@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { AdminRole } from '@/simpleLicense'
+import type { AdminRole, User } from '@/simpleLicense'
 
 import {
+  canCreateLicense,
   derivePermissionsFromUser,
   hasPermission,
   PERMISSION_KEYS,
@@ -73,5 +74,31 @@ describe('hasPermission', () => {
 
     expect(hasPermission(permissions, 'viewDashboard')).toBe(true)
     expect(hasPermission(permissions, 'manageLicenses')).toBe(false)
+  })
+})
+
+describe('canCreateLicense', () => {
+  const user = (role: AdminRole, vendorId?: string | null) => ({ role, vendorId }) as User
+
+  it('allows system administrators without a vendor id', () => {
+    expect(canCreateLicense(user('SUPERUSER', null))).toBe(true)
+    expect(canCreateLicense(user('ADMIN'))).toBe(true)
+  })
+
+  it('allows vendor roles that carry a vendor id', () => {
+    expect(canCreateLicense(user('VENDOR_MANAGER', 'vendor-1'))).toBe(true)
+    expect(canCreateLicense(user('VENDOR_ADMIN', 'vendor-1'))).toBe(true)
+  })
+
+  it.each<[AdminRole, string | null | undefined]>([
+    ['VENDOR_MANAGER', null],
+    ['VENDOR_MANAGER', undefined],
+    ['VENDOR_ADMIN', ''],
+  ])('refuses %s with vendor id %s', (role, vendorId) => {
+    expect(canCreateLicense(user(role, vendorId))).toBe(false)
+  })
+
+  it('refuses read-only roles', () => {
+    expect(canCreateLicense(user('VIEWER', 'vendor-1'))).toBe(false)
   })
 })
