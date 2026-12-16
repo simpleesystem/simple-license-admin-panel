@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type JSX, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useApiClient } from '../../api/apiContext'
+import { useCan } from '../../app/auth/useAuthorization'
 import {
   I18N_KEY_DASHBOARD_HEADING,
   I18N_KEY_DASHBOARD_LOADING,
@@ -48,6 +49,24 @@ const DASHBOARD_COLUMN_CLASS_MAP: Record<DashboardColumnSpan, string> = {
 }
 
 export function DashboardRouteComponent() {
+  const { t } = useTranslation()
+  const canViewAnalytics = useCan('viewAnalytics')
+
+  return (
+    <AdminSystemLiveFeedProvider>
+      <Page variant={UI_PAGE_VARIANT_FULL_WIDTH}>
+        <Stack direction="column" gap={UI_STACK_GAP_LARGE}>
+          <PageHeader title={t(I18N_KEY_DASHBOARD_HEADING)} subtitle={t(I18N_KEY_DASHBOARD_SUBTITLE)} />
+          {canViewAnalytics ? <DashboardAnalyticsSections /> : null}
+        </Stack>
+      </Page>
+    </AdminSystemLiveFeedProvider>
+  )
+}
+
+// Only mounted for users holding viewAnalytics: the snapshot and every panel
+// below return license keys, customer emails, and usage across customers.
+function DashboardAnalyticsSections() {
   const { t } = useTranslation()
   const client = useApiClient()
   const queryClient = useQueryClient()
@@ -149,26 +168,21 @@ export function DashboardRouteComponent() {
     [client]
   )
 
+  if (!isSnapshotHydrated) {
+    return <RouteStatus isLoading={true} loadingTitle={t(I18N_KEY_DASHBOARD_LOADING)} />
+  }
+
   return (
-    <AdminSystemLiveFeedProvider>
-      <Page variant={UI_PAGE_VARIANT_FULL_WIDTH}>
-        <Stack direction="column" gap={UI_STACK_GAP_LARGE}>
-          <PageHeader title={t(I18N_KEY_DASHBOARD_HEADING)} subtitle={t(I18N_KEY_DASHBOARD_SUBTITLE)} />
-          {isSnapshotHydrated ? (
-            sections.map((section) => (
-              <div key={section.id} className={UI_CLASS_SECTION_GRID}>
-                {section.columns.map((column) => (
-                  <div key={column.id} className={DASHBOARD_COLUMN_CLASS_MAP[column.span]}>
-                    {column.render()}
-                  </div>
-                ))}
-              </div>
-            ))
-          ) : (
-            <RouteStatus isLoading={true} loadingTitle={t(I18N_KEY_DASHBOARD_LOADING)} />
-          )}
-        </Stack>
-      </Page>
-    </AdminSystemLiveFeedProvider>
+    <>
+      {sections.map((section) => (
+        <div key={section.id} className={UI_CLASS_SECTION_GRID}>
+          {section.columns.map((column) => (
+            <div key={column.id} className={DASHBOARD_COLUMN_CLASS_MAP[column.span]}>
+              {column.render()}
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
   )
 }

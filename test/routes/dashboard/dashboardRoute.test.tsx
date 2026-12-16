@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiContext } from '@/api/apiContext'
 
 import { AppConfigProvider } from '@/app/config'
@@ -12,14 +12,23 @@ import type { Client } from '@/simpleLicense'
 
 const DASHBOARD_HEADING = i18nResources.common[I18N_KEY_DASHBOARD_HEADING]
 
+const mockUseCan = vi.hoisted(() => vi.fn((_permission: string) => true))
+const mockUseDashboardSnapshot = vi.hoisted(() =>
+  vi.fn(() => ({
+    data: undefined,
+    isError: true,
+  }))
+)
+
+vi.mock('@/app/auth/useAuthorization', () => ({
+  useCan: (permission: string) => mockUseCan(permission),
+}))
+
 vi.mock('@/simpleLicense', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/simpleLicense')>()
   return {
     ...actual,
-    useDashboardSnapshot: vi.fn(() => ({
-      data: undefined,
-      isError: true,
-    })),
+    useDashboardSnapshot: mockUseDashboardSnapshot,
   }
 })
 
@@ -47,35 +56,64 @@ vi.mock('@/ui/workflows/AlertThresholdsPanel', () => ({
   AlertThresholdsPanel: () => <div data-testid="alert-thresholds-panel" />,
 }))
 
-describe('DashboardRouteComponent', () => {
-  it('renders dashboard header and all analytics panels', async () => {
-    const client = {} as Client
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: {
-          retry: false,
-        },
+const renderDashboard = () => {
+  const client = {} as Client
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
       },
-    })
+    },
+  })
 
-    render(
-      <AppConfigProvider>
-        <QueryClientProvider client={queryClient}>
-          <I18nProvider>
-            <ApiContext.Provider value={client}>
-              <DashboardRouteComponent />
-            </ApiContext.Provider>
-          </I18nProvider>
-        </QueryClientProvider>
-      </AppConfigProvider>
-    )
+  render(
+    <AppConfigProvider>
+      <QueryClientProvider client={queryClient}>
+        <I18nProvider>
+          <ApiContext.Provider value={client}>
+            <DashboardRouteComponent />
+          </ApiContext.Provider>
+        </I18nProvider>
+      </QueryClientProvider>
+    </AppConfigProvider>
+  )
+}
+
+const ANALYTICS_PANEL_TEST_IDS = [
+  'analytics-stats-panel',
+  'usage-summary-panel',
+  'usage-trends-panel',
+  'top-licenses-panel',
+  'activation-distribution-panel',
+  'alert-thresholds-panel',
+]
+
+describe('DashboardRouteComponent', () => {
+  beforeEach(() => {
+    mockUseCan.mockReset()
+    mockUseDashboardSnapshot.mockClear()
+  })
+
+  it('renders dashboard header and all analytics panels', async () => {
+    mockUseCan.mockImplementation((permission) => permission === 'viewAnalytics')
+    renderDashboard()
 
     expect(screen.getByRole('heading', { name: DASHBOARD_HEADING })).toBeInTheDocument()
-    expect(await screen.findByTestId('analytics-stats-panel')).toBeInTheDocument()
-    expect(await screen.findByTestId('usage-summary-panel')).toBeInTheDocument()
-    expect(await screen.findByTestId('usage-trends-panel')).toBeInTheDocument()
-    expect(await screen.findByTestId('top-licenses-panel')).toBeInTheDocument()
-    expect(await screen.findByTestId('activation-distribution-panel')).toBeInTheDocument()
-    expect(await screen.findByTestId('alert-thresholds-panel')).toBeInTheDocument()
+    for (const testId of ANALYTICS_PANEL_TEST_IDS) {
+      expect(await screen.findByTestId(testId)).toBeInTheDocument()
+    }
+    expect(mockUseDashboardSnapshot).toHaveBeenCalled()
+  })
+
+  it('does not request the snapshot or render analytics panels without viewAnalytics', () => {
+    mockUseCan.mockReturnValue(false)
+    renderDashboard()
+
+    expect(screen.getByRole('heading', { name: DASHBOARD_HEADING })).toBeInTheDocument()
+    expect(mockUseCan).toHaveBeenCalledWith('viewAnalytics')
+    expect(mockUseDashboardSnapshot).not.toHaveBeenCalled()
+    for (const testId of ANALYTICS_PANEL_TEST_IDS) {
+      expect(screen.queryByTestId(testId)).not.toBeInTheDocument()
+    }
   })
 })
