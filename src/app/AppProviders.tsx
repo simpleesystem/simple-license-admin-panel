@@ -17,6 +17,7 @@ import { createTrackingClient } from './analytics/tracking'
 import { TrackingContext } from './analytics/trackingContext'
 import { AuthProvider } from './auth/AuthProvider'
 import { derivePermissionsFromUser } from './auth/permissions'
+import { SessionManager } from './auth/SessionManager'
 import { useAuth } from './auth/useAuth'
 import { AppConfigProvider, useAppConfig, useFeatureFlag } from './config'
 import { I18nProvider } from './i18n/I18nProvider'
@@ -72,6 +73,7 @@ function AppProvidersInner({ children, queryClient: externalQueryClient, apiClie
                   <AbilityProvider>
                     <NotificationBusProvider>
                       <QueryErrorNotifierBridge />
+                      <SessionManager />
                       {hasCustomChildren ? <NotificationBannerProvider /> : null}
                       <RouterContextBridge queryClient={queryClient}>
                         <SurfaceRenderer />

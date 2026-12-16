@@ -158,6 +158,15 @@ describe('Client', () => {
       expect(client.getToken()).toBeNull()
     })
 
+    it('keeps the token and rethrows when a server acknowledgement is required and the request fails', async () => {
+      client.setToken('placeholder-access-token')
+      mockHttpClient.post.mockRejectedValue(new Error('Network error'))
+
+      await expect(client.logout({ requireServerAck: true })).rejects.toThrow('Network error')
+
+      expect(client.getToken()).toBe('placeholder-access-token')
+    })
+
     it('clears token on successful logout', async () => {
       mockHttpClient.post.mockResolvedValue({ data: { success: true }, status: 200 })
 

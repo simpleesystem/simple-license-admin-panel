@@ -13,6 +13,7 @@ import {
   I18N_KEY_SESSION_EXPIRED_TITLE,
   I18N_KEY_SESSION_WARNING_TITLE,
   NOTIFICATION_EVENT_TOAST,
+  SESSION_IDLE_LOGOUT_RETRY_MS,
   SESSION_IDLE_TIMEOUT_MS,
   SESSION_IDLE_WARNING_MS,
   TRACKING_EVENT_SESSION_TIMEOUT,
@@ -98,6 +99,58 @@ describe('SessionManager', () => {
     vi.advanceTimersByTime(1_500)
 
     expect(toastSpy).not.toHaveBeenCalled()
+  })
+
+  describe('idle logout hardening', () => {
+    beforeEach(() => {
+      renderManager({ isAuthenticated: false }).unmount()
+    })
+
+    it('requires the server to acknowledge the idle logout', () => {
+      const logout = vi.fn()
+      renderManager({ isAuthenticated: true, logout })
+
+      vi.advanceTimersByTime(SESSION_IDLE_TIMEOUT_MS + 1)
+
+      expect(logout).toHaveBeenCalledWith({ requireServerAck: true })
+    })
+
+    it('retries a failed idle logout even when activity follows', () => {
+      const firstLogout = vi.fn()
+      const first = renderManager({ isAuthenticated: true, logout: firstLogout })
+      vi.advanceTimersByTime(SESSION_IDLE_TIMEOUT_MS + 1)
+      expect(firstLogout).toHaveBeenCalledTimes(1)
+      first.unmount()
+
+      const retryLogout = vi.fn()
+      const { toastSpy } = renderManager({ isAuthenticated: true, logout: retryLogout })
+      window.dispatchEvent(new Event('mousemove'))
+      window.dispatchEvent(new Event('keypress'))
+      vi.advanceTimersByTime(SESSION_IDLE_LOGOUT_RETRY_MS + 1)
+
+      expect(retryLogout).toHaveBeenCalledWith({ requireServerAck: true })
+      expect(toastSpy).not.toHaveBeenCalled()
+    })
+
+    it('logs out on the next activity when the idle limit passed without the timer firing', () => {
+      const logout = vi.fn()
+      renderManager({ isAuthenticated: true, logout })
+
+      vi.setSystemTime(Date.now() + SESSION_IDLE_TIMEOUT_MS + 1)
+      window.dispatchEvent(new Event('mousemove'))
+
+      expect(logout).toHaveBeenCalledWith({ requireServerAck: true })
+    })
+
+    it('logs out when the tab becomes visible after the idle limit passed', () => {
+      const logout = vi.fn()
+      renderManager({ isAuthenticated: true, logout })
+
+      vi.setSystemTime(Date.now() + SESSION_IDLE_TIMEOUT_MS + 1)
+      document.dispatchEvent(new Event('visibilitychange'))
+
+      expect(logout).toHaveBeenCalledWith({ requireServerAck: true })
+    })
   })
 
   it('does nothing when the user is not authenticated', () => {
