@@ -697,6 +697,8 @@ export const UI_ANALYTICS_ALERT_THRESHOLDS_LOADING_TITLE = 'Loading alert thresh
 export const UI_ANALYTICS_ALERT_THRESHOLDS_LOADING_BODY = 'Fetching the current alert configuration…' as const
 export const UI_ANALYTICS_ALERT_THRESHOLDS_ERROR_TITLE = 'Unable to load alert thresholds' as const
 export const UI_ANALYTICS_ALERT_THRESHOLDS_ERROR_BODY = 'Please verify your permissions and refresh the page.' as const
+export const UI_ANALYTICS_ALERT_THRESHOLDS_UPDATE_FORBIDDEN =
+  'Only system administrators can change alert thresholds.' as const
 export const UI_BUTTON_LABEL_EDIT_ALERT_THRESHOLDS = 'Edit Alert Thresholds' as const
 export const UI_ALERT_THRESHOLD_FORM_TITLE = 'Update Alert Thresholds' as const
 export const UI_ALERT_THRESHOLD_FORM_ID = 'update-alert-thresholds' as const

@@ -1,7 +1,10 @@
 import type { Client, UpdateAlertThresholdsRequest } from '@/simpleLicense'
 import { useUpdateAlertThresholds } from '@/simpleLicense'
+import { useAuth } from '../../app/auth/useAuth'
+import { isSystemAdminUser } from '../../app/auth/userUtils'
 import type { MutationAdapter } from '../actions/mutationActions'
 import { adaptMutation } from '../actions/mutationAdapter'
+import { UI_ANALYTICS_ALERT_THRESHOLDS_UPDATE_FORBIDDEN } from '../constants'
 import { createAlertThresholdsBlueprint } from '../formBuilder/factories'
 import { FormModalWithMutation } from '../formBuilder/mutationBridge'
 
@@ -30,6 +33,8 @@ export function AlertThresholdsFormFlow({
   onSuccess,
   ...modalProps
 }: AlertThresholdsFormFlowProps) {
+  const { user } = useAuth()
+  const canUpdate = isSystemAdminUser(user)
   const mutation = adaptMutation(useUpdateAlertThresholds(client))
   const mergedDefaults: UpdateAlertThresholdsRequest = {
     ...baseDefaults,
@@ -49,6 +54,9 @@ export function AlertThresholdsFormFlow({
 
   const adapter: MutationAdapter<UpdateAlertThresholdsRequest> = {
     mutateAsync: async (values) => {
+      if (!canUpdate) {
+        throw new Error(UI_ANALYTICS_ALERT_THRESHOLDS_UPDATE_FORBIDDEN)
+      }
       const payload: UpdateAlertThresholdsRequest = {
         high_activations: normalizeValue(values.high_activations),
         high_validations: normalizeValue(values.high_validations),
