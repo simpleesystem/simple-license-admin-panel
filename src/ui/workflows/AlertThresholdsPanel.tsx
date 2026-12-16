@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import Button from 'react-bootstrap/Button'
 import type { Client } from '@/simpleLicense'
 import { useAlertThresholds } from '@/simpleLicense'
+import { useAuth } from '../../app/auth/useAuth'
+import { isSystemAdminUser } from '../../app/auth/userUtils'
 
 import {
   UI_ALERT_THRESHOLD_FORM_SUBMIT_LABEL,
@@ -59,6 +61,8 @@ export function AlertThresholdsPanel({
   title = UI_ANALYTICS_ALERT_THRESHOLDS_TITLE,
   onUpdated,
 }: AlertThresholdsPanelProps) {
+  const { user } = useAuth()
+  const canUpdate = isSystemAdminUser(user)
   const [showModal, setShowModal] = useState(false)
   const thresholdsQuery = useAlertThresholds(client, { retry: false })
 
@@ -117,13 +121,15 @@ export function AlertThresholdsPanel({
         title={title}
         description={UI_ANALYTICS_ALERT_THRESHOLDS_DESCRIPTION}
         actions={
-          <Button
-            variant={UI_BUTTON_VARIANT_OUTLINE}
-            className={UI_CLASS_PANEL_ACTION_BUTTON}
-            onClick={() => setShowModal(true)}
-          >
-            {UI_BUTTON_LABEL_EDIT_ALERT_THRESHOLDS}
-          </Button>
+          canUpdate ? (
+            <Button
+              variant={UI_BUTTON_VARIANT_OUTLINE}
+              className={UI_CLASS_PANEL_ACTION_BUTTON}
+              onClick={() => setShowModal(true)}
+            >
+              {UI_BUTTON_LABEL_EDIT_ALERT_THRESHOLDS}
+            </Button>
+          ) : undefined
         }
       />
 
@@ -146,22 +152,24 @@ export function AlertThresholdsPanel({
         )}
       </InlineStatusGate>
 
-      <AlertThresholdsFormFlow
-        client={client}
-        show={showModal}
-        onClose={() => setShowModal(false)}
-        submitLabel={UI_ALERT_THRESHOLD_FORM_SUBMIT_LABEL}
-        pendingLabel={UI_ANALYTICS_ALERT_THRESHOLDS_LOADING_BODY}
-        defaultValues={{
-          high_activations: thresholdsQuery.data?.high.activations,
-          high_validations: thresholdsQuery.data?.high.validations,
-          high_concurrency: thresholdsQuery.data?.high.concurrency,
-          medium_activations: thresholdsQuery.data?.medium.activations,
-          medium_validations: thresholdsQuery.data?.medium.validations,
-          medium_concurrency: thresholdsQuery.data?.medium.concurrency,
-        }}
-        onSuccess={handleSuccess}
-      />
+      {canUpdate ? (
+        <AlertThresholdsFormFlow
+          client={client}
+          show={showModal}
+          onClose={() => setShowModal(false)}
+          submitLabel={UI_ALERT_THRESHOLD_FORM_SUBMIT_LABEL}
+          pendingLabel={UI_ANALYTICS_ALERT_THRESHOLDS_LOADING_BODY}
+          defaultValues={{
+            high_activations: thresholdsQuery.data?.high.activations,
+            high_validations: thresholdsQuery.data?.high.validations,
+            high_concurrency: thresholdsQuery.data?.high.concurrency,
+            medium_activations: thresholdsQuery.data?.medium.activations,
+            medium_validations: thresholdsQuery.data?.medium.validations,
+            medium_concurrency: thresholdsQuery.data?.medium.concurrency,
+          }}
+          onSuccess={handleSuccess}
+        />
+      ) : null}
     </Stack>
   )
 }
