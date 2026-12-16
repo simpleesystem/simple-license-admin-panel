@@ -316,6 +316,7 @@ export function LicenseManagementPanel({
         <LicenseFormFlow
           client={client}
           mode="create"
+          currentUser={currentUser ?? null}
           show={showCreate}
           onClose={() => setShowCreate(false)}
           submitLabel={UI_LICENSE_FORM_SUBMIT_CREATE}

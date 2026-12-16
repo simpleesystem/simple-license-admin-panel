@@ -1469,6 +1469,9 @@ export const UI_LICENSE_FORM_SUBMIT_CREATE = 'Create license' as const
 export const UI_LICENSE_FORM_SUBMIT_UPDATE = 'Save license' as const
 export const UI_LICENSE_FORM_PENDING_CREATE = 'Creating license…' as const
 export const UI_LICENSE_FORM_PENDING_UPDATE = 'Saving license…' as const
+export const UI_LICENSE_FORM_ERROR_CREATE_NOT_ALLOWED = 'You are not allowed to create licenses' as const
+export const UI_LICENSE_FORM_ERROR_PRODUCT_NOT_ALLOWED = 'Select a product from the list' as const
+export const UI_LICENSE_FORM_ERROR_TIER_NOT_ALLOWED = 'Select a tier from the list' as const
 
 // Change Domain (domain-move migration) panel
 export const UI_LICENSE_CHANGE_DOMAIN_TAB = 'Change Domain' as const
