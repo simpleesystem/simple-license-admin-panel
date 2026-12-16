@@ -81,12 +81,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
       try {
         const userData = await client.getCurrentUser()
         if (userData?.user) {
-          setUser(userData.user)
-          userRef.current = userData.user
+          const nextUser: User = {
+            ...userData.user,
+            passwordResetRequired: userData.user.passwordResetRequired !== false,
+          }
+          setUser(nextUser)
+          userRef.current = nextUser
           // Dispatch to Zustand store to keep global state in sync
           useAppStore.getState().dispatch({
             type: 'auth/setUser',
-            payload: userData.user,
+            payload: nextUser,
           })
         } else {
           // If no user in response but we have an existing user and retainExistingUser is true, keep it

@@ -98,6 +98,7 @@ import {
   ERROR_CODE_INVALID_CREDENTIALS,
   ERROR_CODE_LICENSE_EXPIRED,
   ERROR_CODE_LICENSE_NOT_FOUND,
+  ERROR_CODE_MUST_CHANGE_PASSWORD,
   ERROR_MESSAGE_ACCESS_BOOTSTRAP_FAILED,
   RELEASE_UPLOAD_REQUEST_TIMEOUT_MS,
 } from './constants'
@@ -254,6 +255,25 @@ import {
   verifyPreparedMaintenanceContext,
 } from './utils/releasePublicationOperation'
 
+const hasMustChangePasswordFlag = (payload: unknown): boolean => {
+  if (typeof payload !== 'object' || payload === null) {
+    return false
+  }
+  const record = payload as { must_change_password?: unknown; mustChangePassword?: unknown }
+  return record.must_change_password === true || record.mustChangePassword === true
+}
+
+const readPasswordResetFlag = (user: object): boolean | undefined => {
+  const record = user as { passwordResetRequired?: unknown; password_reset_required?: unknown }
+  if (record.passwordResetRequired === true || record.password_reset_required === true) {
+    return true
+  }
+  if (record.passwordResetRequired === false || record.password_reset_required === false) {
+    return false
+  }
+  return undefined
+}
+
 export type ClientOptions = {
   accessBootstrapBaseUrl?: string
   retryAttempts?: number
@@ -267,6 +287,10 @@ export class Client {
   private readonly accessBootstrapBaseUrl: string | null
   private authToken: string | null = null
   private authenticatedViaAccess = false
+  // Once the server signals a forced password change for this session, only a
+  // successful password update (or ending the session) may clear it; later
+  // profile payloads that omit or contradict the flag must not.
+  private passwordChangeRequired = false
 
   constructor(baseURL: string, httpClient?: HttpClientInterface, options?: ClientOptions) {
     const baseUrlClean = baseURL.endsWith('/') ? baseURL.slice(0, -1) : baseURL
@@ -359,6 +383,7 @@ export class Client {
 
     this.setToken(token)
     this.authenticatedViaAccess = false
+    this.passwordChangeRequired = mustChangePassword === true
     if (this.httpClient instanceof AxiosHttpClient) {
       this.httpClient.setAuthToken(token)
     }
@@ -416,6 +441,7 @@ export class Client {
       if (data?.success && data?.token) {
         const token = data.token
         this.setToken(token)
+        this.passwordChangeRequired = hasMustChangePasswordFlag(data)
         return token
       }
     } catch {
@@ -440,6 +466,7 @@ export class Client {
       if (data?.success && typeof data?.token === 'string' && data.token !== '') {
         this.authenticatedViaAccess = true
         this.setToken(data.token)
+        this.passwordChangeRequired = hasMustChangePasswordFlag(data)
         return data.token
       }
     } catch (error) {
@@ -479,11 +506,22 @@ export class Client {
       API_ENDPOINT_ADMIN_USERS_ME_PASSWORD,
       request
     )
-    return this.handleApiResponse<ChangePasswordResponse>(response.data)
+    const result = this.handleApiResponse<ChangePasswordResponse>(response.data)
+    if (typeof request.new_password === 'string' && request.new_password.length > 0) {
+      this.passwordChangeRequired = false
+    }
+    return result
+  }
+
+  isPasswordChangeRequired(): boolean {
+    return this.passwordChangeRequired
   }
 
   setToken(token: string | null): void {
     this.authToken = token
+    if (token === null) {
+      this.passwordChangeRequired = false
+    }
 
     if (this.httpClient instanceof AxiosHttpClient) {
       this.httpClient.setAuthToken(token)
@@ -1581,9 +1619,33 @@ export class Client {
   }
 
   async getCurrentUser(): Promise<GetCurrentUserResponse> {
-    const response = await this.httpClient.get<ApiResponse<GetCurrentUserResponse>>(API_ENDPOINT_ADMIN_USERS_ME)
+    let result: GetCurrentUserResponse
+    try {
+      const response = await this.httpClient.get<ApiResponse<GetCurrentUserResponse>>(API_ENDPOINT_ADMIN_USERS_ME)
+      result = this.handleApiResponse(response.data, {} as GetCurrentUserResponse)
+    } catch (error) {
+      if (error instanceof ApiException && error.errorCode === ERROR_CODE_MUST_CHANGE_PASSWORD) {
+        this.passwordChangeRequired = true
+      }
+      throw error
+    }
 
-    return this.handleApiResponse(response.data, {} as GetCurrentUserResponse)
+    if (typeof result?.user !== 'object' || result.user === null) {
+      return result
+    }
+
+    const userFlag = readPasswordResetFlag(result.user)
+    if (userFlag === true || hasMustChangePasswordFlag(result)) {
+      this.passwordChangeRequired = true
+    }
+    // A profile that does not explicitly clear the flag is treated as still
+    // requiring a password change.
+    const passwordResetRequired = this.passwordChangeRequired || userFlag !== false
+
+    return {
+      ...result,
+      user: { ...result.user, passwordResetRequired },
+    }
   }
 
   async listAgentServiceAccounts(vendorId?: string): Promise<AgentServiceAccount[]> {
