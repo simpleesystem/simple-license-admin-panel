@@ -375,13 +375,15 @@ export class Client {
     }
   }
 
+  /**
+   * Ends the server session. Local session state is cleared only after the server
+   * accepts the logout, because only its response can expire the HttpOnly refresh
+   * cookie; on failure the error propagates and the session stays intact so the
+   * caller can surface it and retry.
+   */
   async logout(): Promise<string | null> {
     const accessLogoutPath = this.authenticatedViaAccess ? ACCESS_LOGOUT_PATH : null
-    try {
-      await this.httpClient.post(API_ENDPOINT_AUTH_LOGOUT)
-    } catch {
-      // Ignore errors during logout
-    }
+    await this.httpClient.post(API_ENDPOINT_AUTH_LOGOUT)
     this.setToken(null)
     this.authenticatedViaAccess = false
     return accessLogoutPath

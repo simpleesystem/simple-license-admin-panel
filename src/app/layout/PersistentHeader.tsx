@@ -68,9 +68,11 @@ export function PersistentHeader() {
     setShowPasswordModal(false)
   }
 
-  const handleLogout = () => {
-    logout()
-    navigate({ to: '/auth', replace: true })
+  const handleLogout = async () => {
+    const signedOut = await logout()
+    if (signedOut) {
+      navigate({ to: '/auth', replace: true })
+    }
   }
 
   return (
