@@ -35,6 +35,7 @@ vi.mock('../../../../src/app/auth/AuthProvider', () => ({
 
 vi.mock('../../../../src/app/auth/useAuth', () => ({
   useAuth: () => ({
+    user: { role: 'SUPERUSER', email: 'test@example.com' },
     currentUser: { role: 'SUPERUSER', email: 'test@example.com' },
     isAuthenticated: true,
     isLoading: false,
