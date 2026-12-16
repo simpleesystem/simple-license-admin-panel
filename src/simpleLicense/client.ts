@@ -375,12 +375,19 @@ export class Client {
     }
   }
 
-  async logout(): Promise<string | null> {
+  /**
+   * @param options.requireServerAck When true, a failed logout request is rethrown and the
+   * in-memory token is kept, because the refresh cookie is still valid and a reload would
+   * silently restore the session.
+   */
+  async logout(options: { requireServerAck?: boolean } = {}): Promise<string | null> {
     const accessLogoutPath = this.authenticatedViaAccess ? ACCESS_LOGOUT_PATH : null
     try {
       await this.httpClient.post(API_ENDPOINT_AUTH_LOGOUT)
-    } catch {
-      // Ignore errors during logout
+    } catch (error) {
+      if (options.requireServerAck) {
+        throw error
+      }
     }
     this.setToken(null)
     this.authenticatedViaAccess = false

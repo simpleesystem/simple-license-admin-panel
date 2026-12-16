@@ -17,6 +17,7 @@ import {
 import { safeRemoveItem } from '../state/safeStorage'
 import { useAppStore } from '../state/store'
 import { AuthContext } from './authContext'
+import type { LogoutOptions } from './types'
 
 interface AuthProviderProps {
   children: ReactNode
@@ -276,31 +277,34 @@ export function AuthProvider({ children }: AuthProviderProps) {
     [client, fetchUser, logger, setError, setIsLoading, setUser]
   )
 
-  const logout = useCallback(async () => {
-    setIsLoading(true)
-    let accessLogoutPath: string | null = null
-    try {
-      accessLogoutPath = await client.logout()
-      setUser(null)
-      userRef.current = null
-      // Dispatch to Zustand store to keep global state in sync
-      useAppStore.getState().dispatch({
-        type: 'auth/setUser',
-        payload: null,
-      })
-      // Drop all cached admin data (in-memory + persisted) so the next session
-      // on a shared machine cannot briefly see the previous user's data.
-      queryClient.clear()
-      clearPersistedQueryCache()
-    } catch (err) {
-      logger.error(err instanceof Error ? err : new Error(String(err)), { message: 'Logout failed' })
-    } finally {
-      setIsLoading(false)
-    }
-    if (accessLogoutPath) {
-      globalThis.location.assign(accessLogoutPath)
-    }
-  }, [client, logger, queryClient, setIsLoading, setUser])
+  const logout = useCallback(
+    async (options: LogoutOptions = {}) => {
+      setIsLoading(true)
+      let accessLogoutPath: string | null = null
+      try {
+        accessLogoutPath = await client.logout({ requireServerAck: options.requireServerAck })
+        setUser(null)
+        userRef.current = null
+        // Dispatch to Zustand store to keep global state in sync
+        useAppStore.getState().dispatch({
+          type: 'auth/setUser',
+          payload: null,
+        })
+        // Drop all cached admin data (in-memory + persisted) so the next session
+        // on a shared machine cannot briefly see the previous user's data.
+        queryClient.clear()
+        clearPersistedQueryCache()
+      } catch (err) {
+        logger.error(err instanceof Error ? err : new Error(String(err)), { message: 'Logout failed' })
+      } finally {
+        setIsLoading(false)
+      }
+      if (accessLogoutPath) {
+        globalThis.location.assign(accessLogoutPath)
+      }
+    },
+    [client, logger, queryClient, setIsLoading, setUser]
+  )
 
   const value = {
     user,

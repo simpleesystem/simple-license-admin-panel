@@ -109,6 +109,7 @@ export const DATE_FORMAT_SHORT = 'PPP' as const
 export const DATE_FORMAT_TIME = 'p' as const
 export const SESSION_IDLE_WARNING_MS = 720_000 as const
 export const SESSION_IDLE_TIMEOUT_MS = 900_000 as const
+export const SESSION_IDLE_LOGOUT_RETRY_MS = 30_000 as const
 export const TRACKING_EVENT_SESSION_WARNING = 'session.warning' as const
 export const TRACKING_EVENT_SESSION_TIMEOUT = 'session.timeout' as const
 export const ADMIN_SYSTEM_WS_HEALTH_PATH = '/ws/health' as const
