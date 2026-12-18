@@ -840,6 +840,13 @@ export const UI_RELEASE_ACTION_DOWNLOAD = 'Download' as const
 export const UI_RELEASE_ACTION_DOWNLOADING = 'Downloading…' as const
 export const UI_RELEASE_DOWNLOAD_ERROR_MISSING = 'Release file is missing from storage.' as const
 export const UI_RELEASE_DOWNLOAD_ERROR_GENERIC = 'Unable to download this release right now.' as const
+export const UI_RELEASE_PROMOTE_ERROR_MISSING =
+  'Cannot set live because the release file is missing from storage.' as const
+export const UI_RELEASE_PUBLICATION_STATE_READY = 'READY' as const
+export const UI_RELEASE_ACTION_REPAIR_MISSING = 'Repair missing artifact' as const
+export const UI_RELEASE_REPAIR_MISSING_HELP =
+  'Select the identical retained ZIP for this displayed revision. Existing or ambiguous objects are preserved.' as const
+export const UI_RELEASE_REPAIR_FILE_LABEL = 'Identical repair ZIP' as const
 export const UI_RELEASE_FILTER_VALUE_ALL = '' as const
 export const UI_RELEASE_FILTER_VALUE_PRERELEASE = 'prerelease' as const
 export const UI_RELEASE_FILTER_VALUE_STABLE = 'stable' as const

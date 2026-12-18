@@ -20,6 +20,7 @@ import {
   UI_RELEASE_ACTION_DOWNLOADING,
   UI_RELEASE_ACTION_PROMOTE,
   UI_RELEASE_ACTION_PROMOTING,
+  UI_RELEASE_ACTION_REPAIR_MISSING,
   UI_RELEASE_CONFIRM_DELETE_BODY,
   UI_RELEASE_CONFIRM_DELETE_BUTTON,
   UI_RELEASE_CONFIRM_DELETE_TITLE,
@@ -28,6 +29,10 @@ import {
   UI_RELEASE_DOWNLOAD_ERROR_GENERIC,
   UI_RELEASE_DOWNLOAD_ERROR_MISSING,
   UI_RELEASE_MODAL_CANCEL,
+  UI_RELEASE_PROMOTE_ERROR_MISSING,
+  UI_RELEASE_PUBLICATION_STATE_READY,
+  UI_RELEASE_REPAIR_FILE_LABEL,
+  UI_RELEASE_REPAIR_MISSING_HELP,
   UI_RELEASE_VERSION_PREFIX,
   UI_SIZE_SMALL,
   UI_STACK_GAP_SMALL,
@@ -49,7 +54,6 @@ type ReleaseRowActionsProps = {
   onCompleted?: () => void
 }
 
-const UI_RELEASE_PROMOTE_ERROR_MISSING = 'Cannot set live because the release file is missing from storage.'
 const UI_RELEASE_PROMOTE_ERROR_GENERIC = 'Unable to set this release live right now.'
 
 export function ReleaseRowActions({
@@ -72,11 +76,17 @@ export function ReleaseRowActions({
   const [isDownloading, setIsDownloading] = useState(false)
   const [repairFile, setRepairFile] = useState<File | null>(null)
   const [isRepairing, setIsRepairing] = useState(false)
+  const [artifactUnreadable, setArtifactUnreadable] = useState(false)
   const [repairForm] = useState(() => new FormData())
   const notificationBus = useNotificationBus()
 
   const showPromoteButton = allowPromote && !isPromoted
   const showDeleteButton = allowDelete
+  const releaseReadyForRepair =
+    allowPromote &&
+    release?.publicationState === UI_RELEASE_PUBLICATION_STATE_READY &&
+    Boolean(release.publicationOperationId)
+  const showRepairMissing = releaseReadyForRepair && (!release?.objectBindingFingerprint || artifactUnreadable)
 
   if (!showPromoteButton && !showDeleteButton && !downloadUrl) {
     return null
@@ -157,6 +167,9 @@ export function ReleaseRowActions({
   }
 
   const notifyDownloadError = (message: string) => {
+    if (message === UI_RELEASE_DOWNLOAD_ERROR_MISSING || message === UI_RELEASE_PROMOTE_ERROR_MISSING) {
+      setArtifactUnreadable(true)
+    }
     notificationBus.emit(NOTIFICATION_EVENT_TOAST, {
       titleKey: UI_RELEASE_DOWNLOAD_ERROR_GENERIC,
       message,
@@ -275,16 +288,14 @@ export function ReleaseRowActions({
         </Button>
       ) : null}
 
-      {allowPromote && release?.publicationState === 'READY' && release.publicationOperationId ? (
+      {showRepairMissing ? (
         <details>
-          <summary>Repair missing artifact</summary>
-          <p>
-            Select the identical retained ZIP for this displayed revision. Existing or ambiguous objects are preserved.
-          </p>
+          <summary>{UI_RELEASE_ACTION_REPAIR_MISSING}</summary>
+          <p>{UI_RELEASE_REPAIR_MISSING_HELP}</p>
           <input
             type="file"
             accept=".zip"
-            aria-label={`Identical repair ZIP ${releaseVersion}`}
+            aria-label={`${UI_RELEASE_REPAIR_FILE_LABEL} ${releaseVersion}`}
             disabled={isRepairing}
             onChange={(event) => setRepairFile(event.currentTarget.files?.[0] ?? null)}
           />
@@ -296,7 +307,7 @@ export function ReleaseRowActions({
               void repairMissing()
             }}
           >
-            Repair missing artifact
+            {UI_RELEASE_ACTION_REPAIR_MISSING}
           </Button>
         </details>
       ) : null}

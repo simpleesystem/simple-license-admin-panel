@@ -5,12 +5,12 @@ import { NOTIFICATION_EVENT_TOAST, NOTIFICATION_VARIANT_ERROR } from '../../../s
 import {
   UI_RELEASE_ACTION_DOWNLOAD,
   UI_RELEASE_ACTION_PROMOTE,
+  UI_RELEASE_ACTION_REPAIR_MISSING,
   UI_RELEASE_DOWNLOAD_ERROR_GENERIC,
   UI_RELEASE_DOWNLOAD_ERROR_MISSING,
+  UI_RELEASE_PROMOTE_ERROR_MISSING,
 } from '../../../src/ui/constants'
 import { ReleaseRowActions } from '../../../src/ui/workflows/ReleaseRowActions'
-
-const UI_RELEASE_PROMOTE_ERROR_MISSING = 'Cannot set live because the release file is missing from storage.'
 
 const usePromoteReleaseMock = vi.hoisted(() => vi.fn())
 const useDeleteReleaseMock = vi.hoisted(() => vi.fn())
@@ -174,5 +174,110 @@ describe('ReleaseRowActions', () => {
         variant: NOTIFICATION_VARIANT_ERROR,
       })
     )
+  })
+
+  test('does not call a bound ready release a missing artifact', () => {
+    render(
+      <ReleaseRowActions
+        client={createMockClient() as never}
+        release={{
+          id: 'release-1',
+          slug: 'synthetic',
+          version: '1.0.0',
+          fileName: 'release.zip',
+          sizeBytes: 8,
+          isPrerelease: false,
+          isPromoted: false,
+          createdAt: new Date().toISOString(),
+          publicationState: 'READY',
+          publicationOperationId: '3a69381a-6809-4002-a104-4fc6e5c28b90',
+          objectBindingFingerprint: 'a'.repeat(64),
+        }}
+        productId="product-1"
+        releaseId="release-1"
+        releaseVersion="1.0.0"
+        releaseFileName="release.zip"
+        downloadUrl="https://example.com/download"
+        isPromoted={false}
+        allowPromote={true}
+        allowDelete={false}
+      />
+    )
+
+    expect(screen.queryByText(UI_RELEASE_ACTION_REPAIR_MISSING)).toBeNull()
+  })
+
+  test('offers repair when a ready release has no bound artifact', () => {
+    render(
+      <ReleaseRowActions
+        client={createMockClient() as never}
+        release={{
+          id: 'release-1',
+          slug: 'synthetic',
+          version: '1.0.0',
+          fileName: 'release.zip',
+          sizeBytes: 8,
+          isPrerelease: false,
+          isPromoted: false,
+          createdAt: new Date().toISOString(),
+          publicationState: 'READY',
+          publicationOperationId: '3a69381a-6809-4002-a104-4fc6e5c28b90',
+          objectBindingFingerprint: null,
+        }}
+        productId="product-1"
+        releaseId="release-1"
+        releaseVersion="1.0.0"
+        releaseFileName="release.zip"
+        downloadUrl="https://example.com/download"
+        isPromoted={false}
+        allowPromote={true}
+        allowDelete={false}
+      />
+    )
+
+    expect(screen.getAllByText(UI_RELEASE_ACTION_REPAIR_MISSING).length).toBeGreaterThan(0)
+  })
+
+  test('offers repair after a bound release download reports the file missing', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({
+        success: false,
+        error: { message: 'Release file not found' },
+      }),
+    } as Response)
+
+    render(
+      <ReleaseRowActions
+        client={createMockClient() as never}
+        release={{
+          id: 'release-1',
+          slug: 'synthetic',
+          version: '1.0.0',
+          fileName: 'release.zip',
+          sizeBytes: 8,
+          isPrerelease: false,
+          isPromoted: false,
+          createdAt: new Date().toISOString(),
+          publicationState: 'READY',
+          publicationOperationId: '3a69381a-6809-4002-a104-4fc6e5c28b90',
+          objectBindingFingerprint: 'a'.repeat(64),
+        }}
+        productId="product-1"
+        releaseId="release-1"
+        releaseVersion="1.0.0"
+        releaseFileName="release.zip"
+        downloadUrl="https://example.com/download"
+        isPromoted={false}
+        allowPromote={true}
+        allowDelete={false}
+      />
+    )
+
+    expect(screen.queryByText(UI_RELEASE_ACTION_REPAIR_MISSING)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: `${UI_RELEASE_ACTION_DOWNLOAD} 1.0.0` }))
+
+    await waitFor(() => expect(screen.getAllByText(UI_RELEASE_ACTION_REPAIR_MISSING).length).toBeGreaterThan(0))
   })
 })
